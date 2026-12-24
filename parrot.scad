@@ -1,33 +1,18 @@
 // Измерительный попугай в сборе: кронштейн-хомут на трубку 25 мм + коленвал (ложемент двух трубок).
 // Параметры попугая (коленвала) — с префиксом p_, кронштейна — без префикса.
 //
-// Попугай клеится к выносной планке ответного диска кронштейна волновым соединением.
-// Планка идёт вдоль трубок и ложится на спину попугая (плоское дно ложемента)
-// внахлёст на lap_len от торца со стороны датчика (верх попугая): площадь склейки lap_len x bar_w.
-// Поперёк ширины — волна, гребни вдоль трубок: в дне ложемента канавки, на планке ответные гребни.
-// Гребни — на нижней грани планки (противоположной зубьям диска), поэтому попугай висит
-// со стороны крепёжной трубы (охладителя). Планка печатается плашмя: вершины гребней на столе,
-// между ними — короткие мосты; ложемент — дном на столе (своды канавок — тоже короткие мосты).
+// Ответный диск с выносной планкой и задняя стенка ложемента — одна печатная деталь.
+// Планка идёт вдоль трубок от торца со стороны датчика, на спине ложемента.
 
 $fn = 128;
 
 // Что показывать:
 //   "assembly"     — всё в сборе
-//   "print_clamp"  — раскладка кронштейна (половины хомута, ответный диск с планкой, рычаг, бочонки)
-//   "print_parrot" — раскладка попугая (ложемент, крышки)
-//   "fixed", "gate", "rosette", "lever", "barrel_head", "barrel_nut" — детали кронштейна (в положении для печати)
-//   "cradle", "cover", "vessel" — детали попугая (в положении для печати)
-//   "joint"        — сечение волнового стыка поперёк планки (проверка зазора)
+//   "print_clamp"  — раскладка кронштейна (половины хомута, рычаг, бочонки)
+//   "print_parrot" — раскладка попугая (ложемент с креплением, крышка, ёмкость)
+//   "fixed", "gate", "lever", "barrel_head", "barrel_nut" — детали кронштейна (в положении для печати)
+//   "cradle", "cover", "vessel" — детали попугая (в положении для печати); "rosette" — то же, что "cradle"
 part = "assembly";
-
-// ===================================================================
-// Волновое клеевое соединение (общие параметры для обеих сторон)
-// ===================================================================
-lap_len     = 100;   // нахлёст планки на спину попугая (от торца со стороны датчика)
-wave_depth  = 1.0;   // глубина волны (канавки в дне ложемента)
-wave_n      = 4;     // число волн по ширине планки (шаг bar_w / wave_n = 5 мм)
-wave_seg    = 96;    // сегментов на профиль
-glue_gap    = 0.2;   // зазор под клей в волне (гребни планки ниже канавок на эту величину)
 
 // ===================================================================
 // Кронштейн (clamp.scad)
@@ -111,6 +96,8 @@ rs_body    = 8;     // толщина тела ответного диска (б
 nut_s      = 10.4;  // гнездо под головку болта M6 (DIN 933): размер под ключ 10 + зазор
 nut_h      = 4.2;   // глубина гнезда под головку (головка M6 — 4 мм); с другой стороны — барашек
 rs_bar_len = 140;   // планка ответного диска: длина от центра диска (сечение то же: bar_w x bar_t)
+lap_len    = 100;   // длина планки на спине ложемента (от торца со стороны датчика)
+rs_back_overlap = 0.8;  // глубина захода планки в заднюю стенку ложемента
 rs_angle   = 75;    // угол в шарнире для показа сборки (кратно 360/teeth_n); 0 — планки по одной линии
 
 // --- Винт M3 с потаем (DIN 7991) ---
@@ -256,51 +243,18 @@ module bar_disc() {
             toothed_disc(bar_t);
 }
 
-// --- Волновой стык ---
-// Профиль поперёк планки: x — по ширине (±bar_w/2), z — высота волны над плоскостью стыка.
-// На краях ширины волна выходит в ноль, поэтому кромки канавок в дне чистые.
-function wave_z(x) = wave_depth / 2 * (1 - cos(360 * wave_n * (x + bar_w / 2) / bar_w));
-
-// Область 0..wave_z(x) - gap (с запасом eps вниз), x — по ширине
-module wave_profile_2d(gap = 0) {
-    polygon(concat(
-        [[bar_w / 2, -eps], [-bar_w / 2, -eps]],
-        [for (i = [0 : wave_seg]) let(x = -bar_w / 2 + bar_w * i / wave_seg) [x, max(0, wave_z(x) - gap)]]
-    ));
-}
-
-// Волна, вытянутая вдоль оси Y на длину len (система ложемента: x — ширина, y — вдоль трубок)
-module wave_strip(len, gap = 0) {
-    rotate([90, 0, 0])
-        mirror([0, 0, 1])
-            linear_extrude(len)
-                wave_profile_2d(gap);
-}
-
 // Ответный диск с планкой: тело + гребёнка сверху, снизу гнездо под головку болта M6
 // (болт не проворачивается, затягивается барашком со стороны диска на планке хомута).
-// Планка лежит заподлицо с низом тела (печать на столе без поддержек).
+// Планка лежит заподлицо с низом тела, а её дальний конец заходит в заднюю стенку ложемента.
 // Повёрнута на -полшага, чтобы в зацеплении (где диск доворачивается на полшага)
 // она вставала ровно по шагу гребёнки.
 module rosette() {
     difference() {
         union() {
             toothed_disc(rs_body);
-            rotate([0, 0, -180 / teeth_n]) {
-                difference() {
-                    translate([0, -bar_w / 2, 0])
-                        cube([rs_bar_len, bar_w, bar_t]);
-                    // в зоне нахлёста грань стыка поднята на bar_face_z — под гребни
-                    bar_joint_frame0()
-                        translate([-bar_w / 2 - 1, 0, -1])
-                            cube([bar_w + 2, lap_len + 1, bar_face_z + 1]);
-                }
-                // гребни вниз от грани стыка, вершинами на стол
-                bar_joint_frame0()
-                    translate([0, 0, bar_face_z])
-                        rotate([0, 180, 0])
-                            wave_strip(lap_len, glue_gap);
-            }
+            rotate([0, 0, -180 / teeth_n])
+                translate([0, -bar_w / 2, 0])
+                    cube([rs_bar_len, bar_w, bar_t]);
         }
         translate([0, 0, -eps])
             cylinder(d = nut_s / cos(30), h = nut_h + eps, $fn = 6);
@@ -317,27 +271,12 @@ module rosette_frame() {
                 children();
 }
 
-module rosette_mated() {
-    rosette_frame() rosette();
-}
-
-// Грань стыка на нижней стороне планки: поднята над столом на высоту гребней
-bar_face_z = wave_depth - glue_gap;
-
-// Система стыка на планке (в координатах планки, до поворота на -полшага):
-// начало — в начале нахлёста, локальная Y — к концу планки, X — по ширине.
-module bar_joint_frame0() {
-    translate([rs_bar_len - lap_len, 0, 0])
-        rotate([0, 0, -90])     // локальный +Y -> +X планки
-            children();
-}
-
-// Попугай, приклеенный к планке (в координатах rosette()): спина ложемента (z = 0)
-// на грани стыка, попугай — под планкой (сторона, противоположная зубьям), y = 0 — к диску
+// Положение попугая в координатах ответного диска: ложемент под планкой,
+// со стороны, противоположной зубьям; торец y = 0 — ближе к диску.
 module parrot_on_bar() {
     rotate([0, 0, -180 / teeth_n])
-        bar_joint_frame0()
-            translate([0, 0, bar_face_z])
+        translate([rs_bar_len - lap_len, 0, rs_back_overlap])
+            rotate([0, 0, -90])
                 rotate([0, 180, 0])
                     children();
 }
@@ -753,15 +692,27 @@ module cradle() {
         grooves();
         vessel_pocket();
         sensor_hole();
-        // канавки волнового стыка в спине: от торца со стороны датчика на lap_len (+зазор на торец планки)
-        translate([0, -1, 0])
-            wave_strip(lap_len + glue_gap + 1);
         // втулки под винты крышек (вход сверху, вглубь по -Z)
         for (s = concat(p_top_screws, p_bot_screws))
             translate([s[0], s[1], p_height])
                 mirror([0, 0, 1])
                     insert_socket(p_cover_socket);
     }
+}
+
+// Ложемент с ответным диском и планкой — единое тело в координатах диска.
+module mounted_cradle() {
+    union() {
+        rosette();
+        parrot_on_bar() cradle();
+    }
+}
+
+// Ложемент обращён пазами к столу, зубья диска вверх; под вылетом планки и диском нужны поддержки.
+module print_cradle() {
+    translate([0, lap_len - rs_bar_len, p_height - rs_back_overlap])
+        rotate([0, 0, 90 + 180 / teeth_n])
+            mounted_cradle();
 }
 
 // Цельная крышка в рабочем положении (над ложементом)
@@ -781,8 +732,7 @@ module cover() {
     }
 }
 
-module parrot_assembly() {
-    cradle();
+module parrot_inserts() {
     color("SteelBlue") cover();
     color("Khaki") vessel();
     %translate([p_sensor_x, p_sensor_y, p_axis_z]) rotate([0, 90, 0]) {
@@ -811,8 +761,8 @@ if (part == "assembly") {
     %translate([latch_x, head_y, 0]) rotate([90, 0, 0]) cylinder(d = 5, h = m5_len);
     %translate([latch_x, -split_gap / 2 - ear_h_gate, 0]) rotate([90, 0, 0]) cylinder(d = washer_d, h = washer_t);
     translate([0, split_gap / 2, 0]) rosette_frame() {
-        color("yellowgreen") rosette();
-        parrot_on_bar() parrot_assembly();
+        color("yellowgreen") mounted_cradle();
+        parrot_on_bar() parrot_inserts();
     }
     // трубка для наглядности
     %translate([0, 0, -bar_len]) cylinder(d = tube_d, h = bar_len + disc_zc - disc_d / 2 - 5);  // трубка обрывается до диска
@@ -821,15 +771,12 @@ if (part == "assembly") {
     print_fixed();
     // откидная половина — стоя на торце (ось трубки вертикально), с отламываемыми стенками
     translate([r_out + latch_end + 15, 0, width / 2]) mirror([0, 1, 0]) half_gate(webs = true);
-    // ответный диск с планкой — гребёнкой вверх, гнездо под головку болта снизу, планка вдоль Y
-    translate([-(latch_end + disc_d / 2 + 10), 0, 0])
-        rotate([0, 0, 90 + 180 / teeth_n]) rosette();
     // рычаг плашмя и бочонки на торце
     translate([115, 30, lever_w / 2]) lever();
     translate([105, 70, barrel_d / 2]) rotate([90, 0, 0]) barrel_head();
     translate([125, 70, barrel_d / 2]) rotate([-90, 0, 0]) barrel_nut();
 } else if (part == "print_parrot") {
-    cradle();
+    print_cradle();
     // крышка перевёрнута плоским верхом на стол, рядом с ложементом
     translate([p_width_c / 2 + p_side_s + 10, 0, p_cover_z1])
         rotate([180, 0, 0])
@@ -849,23 +796,11 @@ if (part == "assembly") {
 } else if (part == "barrel_nut") {
     // на боку: ось болта вертикально, гнездо под гайку вверх
     translate([0, 0, barrel_d / 2]) rotate([-90, 0, 0]) barrel_nut();
-} else if (part == "rosette") {
-    rotate([0, 0, 180 / teeth_n]) rosette();  // планка вдоль X
-} else if (part == "cradle") {
-    cradle();
+} else if (part == "cradle" || part == "rosette") {
+    print_cradle();
 } else if (part == "vessel") {
     print_vessel();
 } else if (part == "cover") {
     // в положении для печати: плоским верхом на стол
     translate([0, 0, p_cover_z1]) rotate([180, 0, 0]) cover();
-} else if (part == "joint") {
-    // сечение поперёк планки: дно ложемента с канавками (синее) и планка с гребнями (зелёная)
-    color("steelblue") difference() {
-        translate([-bar_w / 2 - 3, 0]) square([bar_w + 6, 3]);
-        wave_profile_2d();
-    }
-    color("yellowgreen") {
-        translate([-bar_w / 2, -bar_t]) square([bar_w, bar_t]);
-        wave_profile_2d(glue_gap);
-    }
 }
