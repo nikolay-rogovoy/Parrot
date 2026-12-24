@@ -11,7 +11,8 @@ hub_d      = 15;
 hub_len    = 12;
 
 od = 8.5;           // диаметр трубки отвода, как в troinik.scad
-id = 4.8;           // проходной канал
+main_id = 8;        // проходной канал между резьбовыми концами
+branch_id = 6;      // канал отвода; в канавках ёлочки остаётся стенка 0.75 мм
 barb_len = 15;      // длина ёлочки из troinik.scad (3 зубца по 5 мм)
 reach    = 8;       // от оси тройника до начала изгиба
 bend_r   = 7;       // радиус изгиба по оси
@@ -58,6 +59,6 @@ translate([0, 0, half_len])
                     rotate([0, 0, bend_angle + 180])
                         rotate([0, 90, 0]) barbs();
             }
-            tube_y(0, -half_len, 2 * half_len, id, eps);
-            branch(id, neck_len + barb_len + eps);
+            tube_y(0, -half_len, 2 * half_len, main_id, eps);
+            branch(branch_id, neck_len + barb_len + eps);
         }
