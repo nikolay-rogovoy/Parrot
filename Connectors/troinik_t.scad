@@ -7,7 +7,10 @@ part = "assembly";  // "assembly" — сборка, "body" и "outlet" — де�
 
 thread_d   = 13.15;  // диаметр заготовки под наружную трубную резьбу G1/4
 thread_len = 14;     // цилиндрическая часть каждого конца, без входной фаски
-thread_lead = 0.7;   // высота фаски для захода плашки
+thread_lead = 1.2;   // фаска 1.2 × 45° на каждом торце для захода плашки
+mark_at    = 10;     // от нижнего торца до центра метки глубины закручивания
+mark_width = 0.5;    // ширина кольцевой канавки
+mark_depth = 0.2;    // глубина канавки по радиусу
 hub_d      = 15;
 hub_len    = 12;
 
@@ -39,8 +42,8 @@ barb_end = bend_end + (neck_len + barb_len) * branch_dir;
 // Геометрия в плоскости XY: ось резьбовых концов — Y, отвод выходит в +X и поворачивает в +Y.
 module thread_blank() {
     translate([0, 0, -eps]) cylinder(d = thread_d, h = thread_len + eps);
-    translate([0, 0, thread_len - eps])
-        cylinder(d1 = thread_d, d2 = thread_d - 2 * thread_lead, h = thread_lead + eps);
+    translate([0, 0, thread_len])
+        cylinder(d1 = thread_d, d2 = thread_d - 2 * thread_lead, h = thread_lead);
 }
 
 module outlet_path(d, start_x, straight_len) {
@@ -66,6 +69,11 @@ module tee_body() {
             tube_x(0, 0, socket_reach, socket_od);
         }
         tube_y(0, -half_len, 2 * half_len, main_id, eps);
+        translate([0, -half_len + mark_at, 0])
+            rotate([-90, 0, 0])
+                rotate_extrude()
+                    translate([thread_d / 2 - mark_depth, -mark_width / 2])
+                        square([mark_depth + eps, mark_width]);
         tube_x(0, 0, socket_reach, branch_id, eps);
         tube_x(socket_reach - socket_depth, 0, socket_depth + eps, socket_id);
         translate([socket_reach - socket_lead, 0, 0])
