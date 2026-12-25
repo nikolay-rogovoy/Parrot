@@ -5,9 +5,10 @@ use <troinik.scad>
 $fn = 96;
 part = "assembly";  // "assembly" — сборка, "body" и "outlet" — детали для печати
 
-thread_d   = 13.15;  // диаметр заготовки под наружную трубную резьбу G1/4
-thread_len = 14;     // цилиндрическая часть каждого конца, без входной фаски
-thread_lead = 1.2;   // фаска 1.2 × 45° на каждом торце для захода плашки
+thread_d   = 13.157; // наружный диаметр цилиндрической резьбы G1/4
+thread_pitch = 25.4 / 19;
+thread_len = 14;     // длина резьбы без заходной фаски
+thread_lead = 1.2;   // фаска 1.2 × 45° для захода резьбы
 mark_at    = 10;     // от нижнего торца до центра метки глубины закручивания
 mark_width = 0.5;    // ширина кольцевой канавки
 mark_depth = 0.2;    // глубина канавки по радиусу
@@ -39,13 +40,52 @@ bend_end = [bend_start + bend_r * sin(bend_angle), bend_r * (1 - cos(bend_angle)
 branch_dir = [cos(bend_angle), sin(bend_angle), 0];
 barb_end = bend_end + (neck_len + barb_len) * branch_dir;
 
-// Геометрия в плоскости XY: ось резьбовых концов — Y, отвод выходит в +X и поворачивает в +Y.
-module thread_blank() {
-    translate([0, 0, -eps]) cylinder(d = thread_d, h = thread_len + eps);
-    translate([0, 0, thread_len])
-        cylinder(d1 = thread_d, d2 = thread_d - 2 * thread_lead, h = thread_lead);
+// Осевой профиль Уитворта: угол 55°, скруглённые вершина и впадина.
+function whitworth_rise(x) =
+    let(
+        depth = 0.640327 * thread_pitch,
+        round_r = 0.137329 * thread_pitch,
+        flank = 27.5,
+        tangent_x = round_r * cos(flank),
+        tangent_z = round_r * (1 - sin(flank))
+    )
+    x < tangent_x ? round_r - sqrt(round_r * round_r - x * x) :
+    x > thread_pitch / 2 - tangent_x
+        ? depth - round_r + sqrt(round_r * round_r - pow(thread_pitch / 2 - x, 2))
+        : tangent_z + (x - tangent_x) / tan(flank);
+
+function thread_radius(z, turn) =
+    let(phase = z / thread_pitch - turn,
+        root_dist = abs(phase - round(phase)) * thread_pitch,
+        profile_r = thread_d / 2 - 0.640327 * thread_pitch + whitworth_rise(root_dist))
+    min(profile_r, thread_d / 2 - max(0, z - thread_len));
+
+// Правая резьба вдоль локальной +Z: за оборот профиль смещается на один шаг.
+module threaded_end() {
+    sides = 48;
+    step = thread_pitch / 16;
+    end_z = thread_len + thread_lead;
+    rows = ceil((end_z + eps) / step);
+    polyhedron(
+        points = [
+            for (j = [0 : rows], i = [0 : sides - 1])
+                let(z = min(end_z, j * step - eps),
+                    angle = 360 * i / sides,
+                    r = thread_radius(z, i / sides))
+                [r * cos(angle), r * sin(angle), z]
+        ],
+        faces = concat(
+            [[for (i = [0 : sides - 1]) i]],
+            [for (j = [0 : rows - 1], i = [0 : sides - 1])
+                let(a = j * sides + i, b = j * sides + (i + 1) % sides)
+                each [[a, a + sides, b + sides], [a, b + sides, b]]],
+            [[for (i = [sides - 1 : -1 : 0]) rows * sides + i]]
+        ),
+        convexity = 10
+    );
 }
 
+// Геометрия в плоскости XY: ось резьбовых концов — Y, отвод выходит в +X и поворачивает в +Y.
 module outlet_path(d, start_x, straight_len) {
     tube_x(start_x, 0, bend_start - start_x + eps, d);
     translate([bend_start, bend_r, 0])
@@ -65,7 +105,7 @@ module tee_body() {
             for (s = [-1, 1])
                 translate([0, s * hub_len / 2, 0])
                     rotate([-s * 90, 0, 0])
-                        thread_blank();
+                        threaded_end();
             tube_x(0, 0, socket_reach, socket_od);
         }
         tube_y(0, -half_len, 2 * half_len, main_id, eps);
