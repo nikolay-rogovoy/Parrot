@@ -1,5 +1,5 @@
 // Тройник: два вертикальных конца под наружную резьбу G1/4,
-// боковое гнездо и вклеиваемый отвод под 50° с гнездом Ø12 под силиконовую трубку.
+// боковое гнездо и отдельный вклеиваемый отвод с поворотом на 45° и ёлочкой.
 use <troinik.scad>
 
 $fn = 96;
@@ -15,9 +15,9 @@ mark_depth = 0.2;    // глубина канавки по радиусу
 hub_d      = 15;
 hub_len    = 12;
 
-od = 8.5;           // диаметр отвода и его вклеиваемого конца
+od = 8.5;           // диаметр отвода и его вклеиваемого конца, как в troinik.scad
 main_id = 8;        // проходной канал между резьбовыми концами
-branch_id = 6;      // проход до гнезда под силиконовую трубку
+branch_id = 6;      // канал отвода; в канавках ёлочки остаётся стенка 0.75 мм
 socket_reach = 12;  // расстояние от оси тройника до торца гнезда
 socket_od = 11.5;   // гнездо по высоте укладывается между резьбовыми участками
 socket_depth = 7;   // глубина гнезда до ступеньки
@@ -25,14 +25,11 @@ glue_clearance = 0.3; // зазор по диаметру между гнезд�
 socket_lead = 0.3;  // входная фаска гнезда
 spigot_len = 6.7;   // длина вклейки до буртика, с запасом 0.3 мм до дна гнезда
 collar_len = 1.5;   // упорный буртик на отводе
+barb_len = 15;      // длина ёлочки из troinik.scad (3 зубца по 5 мм)
 bend_offset = 3;    // прямой участок от торца гнезда до начала изгиба
 bend_r   = 7;       // радиус изгиба по оси
-bend_angle = 50;   // угол отвода вверх относительно горизонта
-neck_len = 8;       // от конца изгиба до упора силиконовой трубки
-hose_id  = 12;      // внутренний диаметр гнезда под силиконовую трубку
-hose_wall = 2;      // толщина стенки гнезда
-hose_len = 15;      // глубина вставки до упора
-hose_lead = 0.4;    // входная фаска гнезда
+bend_angle = 45;   // угол отвода вверх относительно горизонта
+neck_len = 3;       // прямой участок между изгибом и ёлочкой
 eps = 0.01;
 
 half_len = hub_len / 2 + thread_len + thread_lead;
@@ -41,9 +38,7 @@ spigot_start = socket_reach - spigot_len;
 bend_start = socket_reach + bend_offset;
 bend_end = [bend_start + bend_r * sin(bend_angle), bend_r * (1 - cos(bend_angle)), 0];
 branch_dir = [cos(bend_angle), sin(bend_angle), 0];
-hose_seat = bend_end + neck_len * branch_dir;
-hose_od = hose_id + 2 * hose_wall;
-hose_transition = (hose_od - od) / 2;
+barb_end = bend_end + (neck_len + barb_len) * branch_dir;
 
 // Осевой профиль Уитворта: угол 55°, скруглённые вершина и впадина.
 function whitworth_rise(x) =
@@ -128,31 +123,16 @@ module tee_body() {
     }
 }
 
-// В локальных координатах Z = 0 — упор силиконовой трубки, +Z — к выходу.
-module at_hose_seat() {
-    translate(hose_seat)
-        rotate([0, 0, bend_angle])
-            rotate([0, 90, 0]) children();
-}
-
 module outlet() {
     difference() {
         union() {
             outlet_path(od, spigot_start, neck_len + eps);
             tube_x(socket_reach, 0, collar_len, socket_od);
-            at_hose_seat() {
-                translate([0, 0, -hose_transition])
-                    cylinder(d1 = od + 2 * eps, d2 = hose_od, h = hose_transition);
-                cylinder(d = hose_od, h = hose_len);
-            }
+            translate(barb_end)
+                rotate([0, 0, bend_angle + 180])
+                    rotate([0, 90, 0]) barbs();
         }
-        outlet_path(branch_id, spigot_start - eps, neck_len + eps);
-        at_hose_seat() {
-            cylinder(d = hose_id, h = hose_len + eps);
-            translate([0, 0, hose_len - hose_lead])
-                cylinder(d1 = hose_id, d2 = hose_id + 2 * (hose_lead + eps),
-                         h = hose_lead + eps);
-        }
+        outlet_path(branch_id, spigot_start - eps, neck_len + barb_len + eps);
     }
 }
 
